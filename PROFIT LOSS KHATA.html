@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Restaurant Smart Tracker - INR Live</title>
+    <style>
+        body { font-family: 'Segoe UI', Arial, sans-serif; background-color: #f0f2f5; padding: 20px; color: #333; }
+        .container { background: white; padding: 25px; border-radius: 15px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); width: 100%; max-width: 500px; margin: auto; }
+        h2 { text-align: center; color: #1a73e8; margin-bottom: 20px; }
+        .section-title { font-weight: bold; margin-top: 20px; border-bottom: 2px solid #eee; padding-bottom: 5px; color: #e67e22; }
+        .input-group { margin-top: 15px; text-align: left; }
+        label { display: block; margin-bottom: 5px; font-weight: bold; }
+        input { width: 100%; padding: 12px; border: 1px solid #ddd; border-radius: 8px; box-sizing: border-box; font-size: 16px; outline: none; transition: 0.3s; }
+        input:focus { border-color: #1a73e8; }
+        
+        .item-row { display: flex; gap: 8px; margin-bottom: 10px; }
+        .item-row input[type="text"] { flex: 2; }
+        .item-row input[type="number"] { flex: 1; }
+        
+        .remove-btn { background: #ff7675; color: white; border: none; padding: 5px 12px; border-radius: 6px; cursor: pointer; }
+        .add-btn { background: #007bff; color: white; border: none; padding: 10px 15px; border-radius: 8px; cursor: pointer; margin-top: 5px; width: 100%; font-weight: bold; }
+        
+        /* Live Result Style */
+        .live-result { margin-top: 25px; padding: 20px; border-radius: 12px; text-align: center; font-size: 22px; font-weight: bold; border: 2px dashed #ccc; transition: all 0.4s ease; }
+        .profit-bg { background-color: #d4edda; color: #155724; border-color: #27ae60; }
+        .loss-bg { background-color: #f8d7da; color: #721c24; border-color: #e74c3c; }
+
+        .btn-group { margin-top: 25px; }
+        button.save-btn { width: 100%; padding: 15px; background-color: #27ae60; color: white; border: none; border-radius: 10px; font-size: 18px; cursor: pointer; font-weight: bold; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        button.save-btn:active { transform: scale(0.98); }
+        
+        #status { margin-top: 15px; text-align: center; font-weight: bold; display: none; padding: 10px; border-radius: 5px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>Restaurant Tracker (INR)</h2>
+    
+    <div class="input-group">
+        <label>Tarikh (Date):</label>
+        <input type="date" id="date">
+    </div>
+
+    <div class="input-group">
+        <label>Mot Bikri (Total Sales):</label>
+        <input type="number" id="sales" placeholder="0.00 INR" oninput="calculateLive()">
+    </div>
+
+    <div class="section-title">Kacha Mal-er List</div>
+    <div id="itemList">
+        <div class="item-row">
+            <input type="text" placeholder="Jinish" class="name">
+            <input type="number" placeholder="Dam" class="price" oninput="calculateLive()">
+            <button class="remove-btn" onclick="this.parentElement.remove(); calculateLive();">X</button>
+        </div>
+    </div>
+    <button class="add-btn" onclick="addItem()">+ Item Jog Korun</button>
+
+    <div class="section-title">Onno Khroch</div>
+    <div class="input-group">
+        <label>Staff Beton (Salary):</label>
+        <input type="number" id="staff" placeholder="0.00 INR" oninput="calculateLive()">
+    </div>
+    <div class="input-group">
+        <label>Rent & Others:</label>
+        <input type="number" id="fixed" placeholder="0.00 INR" oninput="calculateLive()">
+    </div>
+
+    <div id="liveDisplay" class="live-result">
+        Profit/Loss: 0.00 INR
+    </div>
+
+    <div class="btn-group">
+        <button class="save-btn" onclick="sendDataToSheet()">Google Sheet-e Save Korun</button>
+    </div>
+
+    <p id="status"></p>
+</div>
+
+<script>
+    document.getElementById('date').valueAsDate = new Date();
+    
+    // Apnar deoya URL
+    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzs7GeBR_WmoibAqFDXGxyIFKccE-v3-uqVBg5gk6_BP77rd9vl_hD8jAvXTDDM8F91/exec";
+
+    function addItem() {
+        const div = document.createElement('div');
+        div.className = 'item-row';
+        div.innerHTML = `
+            <input type="text" placeholder="Jinish" class="name">
+            <input type="number" placeholder="Dam" class="price" oninput="calculateLive()">
+            <button class="remove-btn" onclick="this.parentElement.remove(); calculateLive();">X</button>
+        `;
+        document.getElementById('itemList').appendChild(div);
+    }
+
+    function calculateLive() {
+        let sales = parseFloat(document.getElementById('sales').value) || 0;
+        let staff = parseFloat(document.getElementById('staff').value) || 0;
+        let fixed = parseFloat(document.getElementById('fixed').value) || 0;
+        let ingredientsTotal = 0;
+
+        document.querySelectorAll('.price').forEach(p => ingredientsTotal += parseFloat(p.value) || 0);
+
+        let totalExpense = ingredientsTotal + staff + fixed;
+        let profit = sales - totalExpense;
+
+        const display = document.getElementById('liveDisplay');
+        display.innerText = (profit >= 0 ? "Profit: ₹" : "Loss: ₹") + Math.abs(profit).toFixed(2);
+        
+        if(profit >= 0) {
+            display.className = "live-result profit-bg";
+        } else if (profit < 0) {
+            display.className = "live-result loss-bg";
+        } else {
+            display.className = "live-result";
+        }
+
+        return { sales, totalExpense, profit, staff };
+    }
+
+    function sendDataToSheet() {
+        const statusDiv = document.getElementById('status');
+        statusDiv.style.display = "block";
+        statusDiv.style.backgroundColor = "#fff3cd";
+        statusDiv.innerText = "Processing... Please wait.";
+
+        const results = calculateLive();
+        let detailsArr = [];
+        document.querySelectorAll('.name').forEach((n, i) => {
+            let p = document.querySelectorAll('.price')[i].value;
+            if(n.value || p) detailsArr.push((n.value || "Item") + ":" + (p || 0));
+        });
+
+        const data = {
+            date: document.getElementById('date').value,
+            sales: results.sales,
+            expenses: results.totalExpense,
+            profit: results.profit,
+            staff: results.staff,
+            details: detailsArr.join(", ")
+        };
+
+        fetch(SCRIPT_URL, {
+            method: 'POST',
+            mode: 'no-cors',
+            cache: 'no-cache',
+            body: JSON.stringify(data)
+        }).then(() => {
+            statusDiv.style.backgroundColor = "#d4edda";
+            statusDiv.innerText = "Successfully Saved to Google Sheet!";
+            alert("Data Saved Successfully!");
+        }).catch(err => {
+            statusDiv.style.backgroundColor = "#f8d7da";
+            statusDiv.innerText = "Error: Connection failed.";
+            console.error(err);
+        });
+    }
+</script>
+
+</body>
+</html>
